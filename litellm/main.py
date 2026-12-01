@@ -8023,11 +8023,15 @@ def speech(
         max_retries = litellm.num_retries or openai.DEFAULT_MAX_RETRIES
     litellm_params_dict: Final = get_litellm_params(metadata=metadata, api_key=api_key or dynamic_api_key, **kwargs)
 
-    # Get provider-specific text-to-speech config and map parameters
-    text_to_speech_provider_config = ProviderConfigManager.get_provider_text_to_speech_config(
-        model=model,
-        provider=litellm.LlmProviders(custom_llm_provider),
-    )
+    # Get provider-specific text-to-speech config and map parameters.
+    # Custom providers (registered via _custom_providers) are not in the
+    # LlmProviders enum and handle their own param mapping, so skip this.
+    text_to_speech_provider_config = None
+    if custom_llm_provider not in getattr(litellm, "_custom_providers", []):
+        text_to_speech_provider_config = ProviderConfigManager.get_provider_text_to_speech_config(
+            model=model,
+            provider=litellm.LlmProviders(custom_llm_provider),
+        )
 
     # Map OpenAI params to provider-specific params if config exists
     if text_to_speech_provider_config is not None:
