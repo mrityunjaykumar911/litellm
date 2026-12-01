@@ -7960,6 +7960,11 @@ async def aspeech(*args, **kwargs) -> HttpxBinaryResponseContent:
             response = await loop.run_in_executor(None, func_with_context)
         return response
     except Exception as e:
+        # If the exception is already a LiteLLM type (e.g. raised by a custom
+        # provider that speaks the LiteLLM exception protocol), re-raise it
+        # directly instead of double-wrapping it through exception_type.
+        if isinstance(e, tuple(litellm.LITELLM_EXCEPTION_TYPES)):
+            raise
         custom_llm_provider = custom_llm_provider or "openai"
         raise exception_type(
             model=model,
@@ -8392,6 +8397,44 @@ def speech(
             aspeech=aspeech or False,
             api_base=api_base,
             api_key=api_key,
+            **kwargs,
+        )
+
+    elif custom_llm_provider in getattr(litellm, "_custom_providers", []):
+        # Custom TTS providers registered via litellm._custom_providers.
+        # The handler's aspeech() receives all params the caller passed,
+        # including provider-specific ones (e.g. ref_audio, ref_text for
+        # voice-cloning models) that standard providers would not accept.
+        custom_handler: CustomLLM | None = None
+        for item in litellm.custom_provider_map:
+            if item["provider"] == custom_llm_provider:
+                custom_handler = item["custom_handler"]
+                break
+        if custom_handler is None:
+            raise litellm.BadRequestError(
+                message=f"No custom handler found for custom_llm_provider={custom_llm_provider}",
+                model=model,
+                llm_provider=custom_llm_provider,
+            )
+        if not aspeech:
+            raise litellm.BadRequestError(
+                message=f"Custom TTS provider {custom_llm_provider} only supports async speech (use litellm.aspeech)",
+                model=model,
+                llm_provider=custom_llm_provider,
+            )
+        async_client: AsyncHTTPHandler | None = None
+        if client is not None and isinstance(client, AsyncHTTPHandler):
+            async_client = client
+        response = custom_handler.aspeech(
+            model=model,
+            input=input,
+            voice=voice,
+            api_key=api_key or dynamic_api_key,
+            api_base=api_base,
+            optional_params=optional_params,
+            logging_obj=logging_obj,
+            timeout=timeout,
+            client=async_client,
             **kwargs,
         )
 

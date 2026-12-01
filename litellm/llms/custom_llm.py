@@ -155,6 +155,22 @@ class CustomLLM(BaseLLM):
     ) -> ImageResponse:
         raise CustomLLMError(status_code=500, message="Not implemented yet!")
 
+    async def aspeech(
+        self,
+        model: str,
+        input: str,
+        voice: Union[str, dict, None],
+        api_key: str | None,
+        api_base: str | None,
+        optional_params: dict,
+        logging_obj: "LiteLLMLoggingObj",
+        timeout: float | httpx.Timeout | None = None,
+        client: AsyncHTTPHandler | None = None,
+        **kwargs,
+    ):
+        """Async text-to-speech. Override in subclasses for custom TTS providers."""
+        raise CustomLLMError(status_code=500, message="Not implemented yet!")
+
     def embedding(
         self,
         model: str,
