@@ -120,6 +120,11 @@ async def aimage_generation(*args, **kwargs) -> ImageResponse:
 
         return response
     except Exception as e:
+        # If the exception is already a LiteLLM type (e.g. raised by a custom
+        # provider that speaks the LiteLLM exception protocol), re-raise it
+        # directly instead of double-wrapping it through exception_type.
+        if isinstance(e, tuple(litellm.LITELLM_EXCEPTION_TYPES)):
+            raise
         custom_llm_provider = custom_llm_provider or "openai"
         raise exception_type(
             model=model,
@@ -553,6 +558,11 @@ def image_generation(
 
         return model_response
     except Exception as e:
+        # If the exception is already a LiteLLM type (e.g. raised by a custom
+        # provider that speaks the LiteLLM exception protocol), re-raise it
+        # directly instead of double-wrapping it through exception_type.
+        if isinstance(e, tuple(litellm.LITELLM_EXCEPTION_TYPES)):
+            raise
         ## Map to OpenAI Exception
         raise exception_type(
             model=model,

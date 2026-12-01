@@ -3389,6 +3389,11 @@ def get_optional_params_image_gen(
         # Map OpenAI size parameter to Vertex AI aspectRatio
         if size is not None:
             optional_params["aspectRatio"] = _map_openai_size_to_vertex_ai_aspect_ratio(size)
+    elif custom_llm_provider in getattr(litellm, "_custom_providers", []):
+        # Custom providers registered via litellm._custom_providers handle
+        # their own param mapping inside CustomLLM.aimage_generation().
+        # Pass all OpenAI and provider-specific params through unchanged.
+        optional_params = non_default_params
 
     openai_params: list[str] = list(default_params.keys())
     if provider_config is not None:
