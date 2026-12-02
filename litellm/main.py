@@ -7661,6 +7661,8 @@ async def atranscription(*args, **kwargs) -> TranscriptionResponse:
 
         return response
     except Exception as e:
+        if isinstance(e, tuple(litellm.LITELLM_EXCEPTION_TYPES)):
+            raise
         custom_llm_provider = custom_llm_provider or "openai"
         raise exception_type(
             model=model,
@@ -7727,6 +7729,47 @@ def transcription(
     )
 
     api_key = dynamic_api_key if dynamic_api_key is not None else api_key
+
+    # Custom provider transcription
+    if custom_llm_provider in getattr(litellm, "_custom_providers", []):
+        from litellm.llms.custom_httpx.http_handler import AsyncHTTPHandler
+        from litellm.llms.custom_llm import CustomLLM
+
+        custom_handler: CustomLLM | None = None
+        for item in litellm.custom_provider_map:
+            if item["provider"] == custom_llm_provider:
+                custom_handler = item["custom_handler"]
+                break
+        if custom_handler is None:
+            raise litellm.BadRequestError(
+                message=f"No custom handler for provider {custom_llm_provider}",
+                model=model or "",
+                llm_provider=custom_llm_provider or "",
+            )
+        if not atranscription:
+            raise litellm.BadRequestError(
+                message="Sync transcription not supported for custom providers",
+                model=model or "",
+                llm_provider=custom_llm_provider or "",
+            )
+
+        async_client: AsyncHTTPHandler | None = None
+        if client is not None and isinstance(client, AsyncHTTPHandler):
+            async_client = client
+
+        response = custom_handler.atranscription(
+            model=model,
+            file=file,
+            api_key=api_key,
+            api_base=api_base,
+            optional_params={},
+            logging_obj=litellm_logging_obj,
+            timeout=timeout,
+            client=async_client,
+            language=language,
+            audio_sha256=kwargs.get("audio_sha256", ""),
+        )
+        return response
 
     optional_params: Final = get_optional_params_transcription(
         model=model,
