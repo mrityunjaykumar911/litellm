@@ -107,6 +107,8 @@ async def avideo_generation(
 
         return response
     except Exception as e:
+        if isinstance(e, tuple(litellm.LITELLM_EXCEPTION_TYPES)):
+            raise
         raise litellm.exception_type(
             model=model,
             custom_llm_provider=custom_llm_provider,
@@ -205,6 +207,57 @@ def video_generation(
             custom_llm_provider=custom_llm_provider,
         )
 
+        # Custom provider video generation
+        if custom_llm_provider in getattr(litellm, "_custom_providers", []):
+            from litellm.llms.custom_llm import CustomLLM
+
+            custom_handler: CustomLLM | None = None
+            for item in litellm.custom_provider_map:
+                if item["provider"] == custom_llm_provider:
+                    custom_handler = item["custom_handler"]
+                    break
+            if custom_handler is None:
+                raise litellm.BadRequestError(
+                    message=f"No custom handler for provider {custom_llm_provider}",
+                    model=model or "",
+                    llm_provider=custom_llm_provider or "",
+                )
+            if not _is_async:
+                raise litellm.BadRequestError(
+                    message="Sync video generation not supported for custom providers",
+                    model=model or "",
+                    llm_provider=custom_llm_provider or "",
+                )
+
+            async_client: AsyncHTTPHandler | None = None
+            if kwargs.get("client") is not None:
+                from litellm.llms.custom_httpx.http_handler import AsyncHTTPHandler
+
+                if isinstance(kwargs["client"], AsyncHTTPHandler):
+                    async_client = kwargs["client"]
+
+            optional_params: dict = {}
+            if extra_body is not None:
+                optional_params.update(extra_body)
+            if input_reference is not None:
+                optional_params["input_reference"] = input_reference
+            if seconds is not None:
+                optional_params["seconds"] = seconds
+            if size is not None:
+                optional_params["size"] = size
+
+            response = custom_handler.avideo_generation(
+                model=model or "",
+                prompt=prompt,
+                api_key=litellm_params.api_key,
+                api_base=litellm_params.api_base,
+                optional_params=optional_params,
+                logging_obj=litellm_logging_obj,
+                timeout=timeout,
+                client=async_client,
+            )
+            return response
+
         # get provider config
         video_generation_provider_config: BaseVideoConfig | None = ProviderConfigManager.get_provider_video_config(
             model=model,
@@ -260,6 +313,8 @@ def video_generation(
         )
 
     except Exception as e:
+        if isinstance(e, tuple(litellm.LITELLM_EXCEPTION_TYPES)):
+            raise
         raise litellm.exception_type(
             model=model or DEFAULT_VIDEO_ENDPOINT_MODEL,
             custom_llm_provider=custom_llm_provider,

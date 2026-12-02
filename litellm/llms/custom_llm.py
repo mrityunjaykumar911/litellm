@@ -171,6 +171,21 @@ class CustomLLM(BaseLLM):
         """Async text-to-speech. Override in subclasses for custom TTS providers."""
         raise CustomLLMError(status_code=500, message="Not implemented yet!")
 
+    async def avideo_generation(
+        self,
+        model: str,
+        prompt: str,
+        api_key: str | None,
+        api_base: str | None,
+        optional_params: dict,
+        logging_obj: "LiteLLMLoggingObj",
+        timeout: float | httpx.Timeout | None = None,
+        client: AsyncHTTPHandler | None = None,
+        **kwargs,
+    ):
+        """Async video generation. Override in subclasses for custom video providers."""
+        raise CustomLLMError(status_code=500, message="Not implemented yet!")
+
     def embedding(
         self,
         model: str,
