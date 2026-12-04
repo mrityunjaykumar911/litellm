@@ -3229,13 +3229,20 @@ def get_optional_params_transcription(
             return non_default_params
 
     provider_config: BaseAudioTranscriptionConfig | None = None
-    if custom_llm_provider is not None:
+    if custom_llm_provider is not None and custom_llm_provider not in getattr(
+        litellm, "_custom_providers", []
+    ):
         provider_config = ProviderConfigManager.get_provider_audio_transcription_config(
             model=model,
             provider=LlmProviders(custom_llm_provider),
         )
 
-    if custom_llm_provider == "openai" or custom_llm_provider == "azure":
+    if custom_llm_provider in getattr(litellm, "_custom_providers", []):
+        # Custom providers registered via litellm._custom_providers handle
+        # their own param mapping inside CustomLLM.atranscription().
+        # Pass all params through unchanged.
+        optional_params = non_default_params
+    elif custom_llm_provider == "openai" or custom_llm_provider == "azure":
         optional_params = non_default_params
     elif custom_llm_provider == "groq":
         supported_params = litellm.GroqSTTConfig().get_supported_openai_params_stt()
